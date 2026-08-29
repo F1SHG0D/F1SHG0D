@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Keuangan 4 Mata Uang (Firebase)</title>
+    
+    <!-- ===== FIREBASE SDK ===== -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        /* ===== STYLING ===== */
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 550px;
+            margin: 20px auto;
+            padding: 15px;
+            background: #f0f2f5;
+        }
+        .card {
+            background: white;
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            margin-bottom: 16px;
+        }
+        h2 {
+            margin-top: 0;
+            color: #1a1a2e;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 8px;
+            font-size: 18px;
+        }
+        .saldo-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .saldo-box {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #e0e0e0;
+        }
+        .saldo-box .label {
+            font-size: 13px;
+            color: #555;
+            font-weight: 600;
+        }
+        .saldo-box .nilai {
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+        .nilai.idr { color: #2e7d32; }
+        .nilai.thb { color: #c62828; }
+        .nilai.khr { color: #d32f2f; }
+        .nilai.usd { color: #1976d2; }
+        
+        .total-konversi {
+            background: #e8f5e9;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .form-group {
+            margin-bottom: 10px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 13px;
+            margin-bottom: 3px;
+            color: #333;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 4px;
+        }
+        button:hover { opacity: 0.9; }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        button.btn-keluar { background: #e74c3c; }
+        button.btn-reset { background: #c0392b; }
+        .btn-kurs {
+            width: auto;
+            padding: 4px 12px;
+            font-size: 12px;
+            background: #3498db;
+            display: inline-block;
+            border: none;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        li {
+            background: #f8f9fa;
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #4CAF50;
+            font-size: 14px;
+        }
+        li.keluar { border-left-color: #e74c3c; }
+        .keterangan { font-weight: 500; }
+        .jumlah-idr { color: #2e7d32; font-weight: bold; }
+        .jumlah-thb { color: #c62828; font-weight: bold; }
+        .jumlah-khr { color: #d32f2f; font-weight: bold; }
+        .jumlah-usd { color: #1976d2; font-weight: bold; }
+        .matauang-badge {
+            font-size: 10px;
+            background: #ddd;
+            padding: 2px 8px;
+            border-radius: 12px;
+            margin-left: 6px;
+        }
+        .tombol-hapus-item {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 2px 8px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+        .tombol-hapus-item:hover { background: #c0392b; }
+        .empty {
+            text-align: center;
+            color: #999;
+            padding: 16px;
+        }
+        .kurs-info {
+            font-size: 12px;
+            color: #666;
+            text-align: center;
+            margin-top: 6px;
+            line-height: 1.8;
+        }
+        .kurs-info span {
+            background: #e3f2fd;
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin: 0 2px;
+        }
+        .tombol-kurs-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+            margin-top: 6px;
+        }
+        .btn-kurs-kecil {
+            width: auto;
+            padding: 3px 10px;
+            font-size: 11px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .btn-kurs-kecil:hover { opacity: 0.8; }
+        .status-koneksi {
+            text-align: center;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+        .status-terhubung {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+        .status-terputus {
+            background: #ffcdd2;
+            color: #c62828;
+        }
+        .status-memuat {
+            background: #fff9c4;
+            color: #f57f17;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== STATUS KONEKSI ===== -->
+    <div id="statusKoneksi" class="status-koneksi status-memuat">
+        ⏳ Menghubungkan ke Firebase...
+    </div>
+
+    <!-- ===== DASHBOARD ===== -->
+    <div class="card">
+        <h2>💰 Dashboard Keuangan</h2>
+        <div class="saldo-grid">
+            <div class="saldo-box">
+                <div class="label">🇮🇩 IDR (Rupiah)</div>
+                <div class="nilai idr" id="totalIDR">0</div>
+            </div>
+            <div class="saldo-box">
+                <div class="label">🇹🇭 THB (Baht)</div>
+                <div class="nilai thb" id="totalTHB">0</div>
+            </div>
+            <div class="saldo-box">
+                <div class="label">🇰🇭 KHR (Riel)</div>
+                <div class="nilai khr" id="totalKHR">0</div>
+            </div>
+            <div class="saldo-box">
+                <div class="label">🇺🇸 USD (Dollar)</div>
+                <div class="nilai usd" id="totalUSD">0</div>
+            </div>
+        </div>
+        <div class="total-konversi" id="totalKonversi">
+            💱 Total dalam IDR: 0 (kurs referensi IDR)
+        </div>
+        <div class="kurs-info">
+            <div>📊 Kurs referensi (1 USD):</div>
+            <div>
+                <span id="kursIDR">15,000</span> IDR | 
+                <span id="kursTHB">33</span> THB | 
+                <span id="kursKHR">4,000</span> KHR
+            </div>
+            <div class="tombol-kurs-wrap">
+                <button class="btn-kurs-kecil" onclick="ubahKurs('IDR')">Ubah IDR</button>
+                <button class="btn-kurs-kecil" onclick="ubahKurs('THB')">Ubah THB</button>
+                <button class="btn-kurs-kecil" onclick="ubahKurs('KHR')">Ubah KHR</button>
+                <button class="btn-kurs-kecil" onclick="resetKurs()">Reset Default</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAH TRANSAKSI ===== -->
+    <div class="card">
+        <h2>📝 Tambah Transaksi</h2>
+        <div class="form-group">
+            <label>Keterangan</label>
+            <input type="text" id="inputKeterangan" placeholder="e.g. Beli sayur, gaji, dll">
+        </div>
+        <div class="form-group">
+            <label>Jumlah</label>
+            <input type="number" id="inputJumlah" placeholder="Masukkan angka" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>Mata Uang</label>
+            <select id="inputMataUang">
+                <option value="IDR">🇮🇩 Rupiah (IDR)</option>
+                <option value="THB">🇹🇭 Baht (THB)</option>
+                <option value="KHR">🇰🇭 Riel (KHR)</option>
+                <option value="USD">🇺🇸 Dollar (USD)</option>
+            </select>
+        </div>
+        <button onclick="tambahTransaksi('masuk')">✅ Tambah Pemasukan</button>
+        <button onclick="tambahTransaksi('keluar')" class="btn-keluar">❌ Tambah Pengeluaran</button>
+    </div>
+
+    <!-- ===== RIWAYAT ===== -->
+    <div class="card">
+        <h2>📋 Riwayat Transaksi</h2>
+        <ul id="daftarTransaksi">
+            <li class="empty">⏳ Memuat data...</li>
+        </ul>
+        <button onclick="hapusSemua()" class="btn-reset" style="width:100%;">🗑️ Reset Semua Data</button>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. KONFIGURASI FIREBASE
+        // ============================================================
+        // ⚠️ GANTI DENGAN KONFIGURASI FIREBASE ANDA! ⚠️
+        const firebaseConfig = {
+            apiKey: "AIzaSyC0AaSeA4qX7meZe0acwumK8isRkcnc05",
+            authDomain: "d4nd1-d7ef3.firebaseapp.com",
+            projectId: "d4nd1-d7ef3",
+            storageBucket: "d4nd1-d7ef3.firebasestorage.app",
+            messagingSenderId: "124969710593",
+            appId: "1:124969710593:web:9884eb18092e9e01a3c00"
+        };
+
+        // Inisialisasi Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // ============================================================
+        // 2. VARIABEL GLOBAL
+        // ============================================================
+        let kurs = {
+            IDR: parseFloat(localStorage.getItem('kursIDR')) || 15000,
+            THB: parseFloat(localStorage.getItem('kursTHB')) || 33,
+            KHR: parseFloat(localStorage.getItem('kursKHR')) || 4000,
+            USD: 1
+        };
+
+        const simbol = {
+            IDR: 'Rp',
+            THB: '฿',
+            KHR: '៛',
+            USD: '$'
+        };
+
+        const kelasJumlah = {
+            IDR: 'jumlah-idr',
+            THB: 'jumlah-thb',
+            KHR: 'jumlah-khr',
+            USD: 'jumlah-usd'
+        };
+
+        let transaksi = [];
+        let listener = null;
+
+        // ============================================================
+        // 3. FUNGSI UTAMA
+        // ============================================================
+
+        // Update status koneksi
+        function updateStatus(status, pesan) {
+            const el = document.getElementById('statusKoneksi');
+            el.textContent = pesan;
+            el.className = 'status-koneksi';
+            if (status === 'connected') el.classList.add('status-terhubung');
+            else if (status === 'disconnected') el.classList.add('status-terputus');
+            else el.classList.add('status-memuat');
+        }
+
+        // Tampilkan data dari Firebase
+        function tampilkanData(doc) {
+            const list = document.getElementById('daftarTransaksi');
+            const totalIDRElement = document.getElementById('totalIDR');
+            const totalTHBElement = document.getElementById('totalTHB');
+            const totalKHRElement = document.getElementById('totalKHR');
+            const totalUSDElement = document.getElementById('totalUSD');
+            const totalKonversiElement = document.getElementById('totalKonversi');
+
+            // Update kurs di tampilan
+            document.getElementById('kursIDR').textContent = kurs.IDR.toLocaleString();
+            document.getElementById('kursTHB').textContent = kurs.THB.toLocaleString();
+            document.getElementById('kursKHR').textContent = kurs.KHR.toLocaleString();
+
+            // Kosongkan list
+            list.innerHTML = '';
+
+            // Jika tidak ada transaksi
+            if (transaksi.length === 0) {
+                list.innerHTML = '<li class="empty">Belum ada transaksi</li>';
+                totalIDRElement.textContent = '0';
+                totalTHBElement.textContent = '0';
+                totalKHRElement.textContent = '0';
+                totalUSDElement.textContent = '0';
+                totalKonversiElement.innerHTML = '💱 Total dalam IDR: 0 (kurs referensi IDR)';
+                return;
+            }
+
+            // Inisialisasi total per mata uang
+            let total = {
+                IDR: 0,
+                THB: 0,
+                KHR: 0,
+                USD: 0
+            };
+
+            // Looping dari transaksi terbaru ke terlama
+            const sorted = [...transaksi].reverse();
+            for (const item of sorted) {
+                const isMasuk = item.tipe === 'masuk';
+                const nominal = isMasuk ? item.jumlah : -item.jumlah;
+
+                // Akumulasi saldo berdasarkan mata uang
+                if (item.mataUang in total) {
+                    total[item.mataUang] += nominal;
+                }
+
+                // Buat elemen list
+                const li = document.createElement('li');
+                if (item.tipe === 'keluar') li.classList.add('keluar');
+
+                const tanda = isMasuk ? '➕' : '➖';
+                const sim = simbol[item.mataUang] || '';
+                const kelas = kelasJumlah[item.mataUang] || '';
+
+                // Buat tombol hapus per item
+                const tombolHapus = document.createElement('button');
+                tombolHapus.textContent = '✕';
+                tombolHapus.className = 'tombol-hapus-item';
+                tombolHapus.onclick = () => hapusTransaksi(item.id);
+
+                const spanKiri = document.createElement('span');
+                spanKiri.innerHTML = `
+                    <span class="keterangan">${tanda} ${item.keterangan}</span>
+                    <span class="matauang-badge">${item.mataUang}</span>
+                `;
+
+                const spanKanan = document.createElement('span');
+                spanKanan.innerHTML = `
+                    <span class="${kelas}">${sim} ${Math.abs(item.jumlah).toLocaleString()}</span>
+                `;
+                spanKanan.appendChild(tombolHapus);
+
+                li.appendChild(spanKiri);
+                li.appendChild(spanKanan);
+                list.appendChild(li);
+            }
+
+            // Update saldo di dashboard
+            totalIDRElement.textContent = total.IDR.toLocaleString();
+            totalTHBElement.textContent = total.THB.toLocaleString();
+            totalKHRElement.textContent = total.KHR.toLocaleString();
+            totalUSDElement.textContent = total.USD.toLocaleString();
+
+            // Hitung total dalam IDR
+            const totalUSDValue = total.USD + (total.IDR / kurs.IDR) + (total.THB / kurs.THB) + (total.KHR / kurs.KHR);
+            const totalDalamIDR = totalUSDValue * kurs.IDR;
+
+            totalKonversiElement.innerHTML = `
+                💱 Total dalam IDR: <strong>Rp ${totalDalamIDR.toLocaleString()}</strong> 
+                <span style="font-size:12px;font-weight:normal;color:#666;">
+                    (kurs: 1 USD = ${kurs.IDR.toLocaleString()} IDR)
+                </span>
+            `;
+        }
+
+        // ============================================================
+        // 4. FUNGSI CRUD (CREATE, READ, UPDATE, DELETE)
+        // ============================================================
+
+        // Baca data dari Firebase secara real-time
+        function loadData() {
+            updateStatus('loading', '⏳ Memuat data dari Firebase...');
+            
+            // Hapus listener lama jika ada
+            if (listener) {
+                listener();
+                listener = null;
+            }
+
+            // Setup listener real-time
+            listener = db.collection('transaksi')
+                .orderBy('tanggal', 'desc')
+                .onSnapshot((snapshot) => {
+                    transaksi = [];
+                    snapshot.forEach((doc) => {
+                        const data = doc.data();
+                        data.id = doc.id;
+                        transaksi.push(data);
+                    });
+                    tampilkanData();
+                    updateStatus('connected', '✅ Terhubung ke Firebase (Real-time)');
+                }, (error) => {
+                    console.error('Error loading data:', error);
+                    updateStatus('disconnected', '❌ Gagal terhubung ke Firebase. Periksa koneksi internet.');
+                    // Tampilkan data dari cache jika ada
+                    tampilkanData();
+                });
+        }
+
+        // Tambah transaksi ke Firebase
+        async function tambahTransaksi(tipe) {
+            const inputKet = document.getElementById('inputKeterangan');
+            const inputJml = document.getElementById('inputJumlah');
+            const inputMataUang = document.getElementById('inputMataUang');
+
+            const keterangan = inputKet.value.trim();
+            const jumlah = parseFloat(inputJml.value);
+            const mataUang = inputMataUang.value;
+
+            if (keterangan === '' || isNaN(jumlah) || jumlah <= 0) {
+                alert('⚠️ Mohon isi keterangan dan jumlah yang valid (angka > 0)!');
+                return;
+            }
+
+            try {
+                // Tambahkan ke Firebase
+                await db.collection('transaksi').add({
+                    keterangan: keterangan,
+                    jumlah: jumlah,
+                    tipe: tipe,
+                    mataUang: mataUang,
+                    tanggal: new Date().toISOString()
+                });
+
+                // Kosongkan input
+                inputKet.value = '';
+                inputJml.value = '';
+
+            } catch (error) {
+                console.error('Error menambah transaksi:', error);
+                alert('❌ Gagal menyimpan data. Periksa koneksi internet Anda.');
+            }
+        }
+
+        // Hapus satu transaksi
+        async function hapusTransaksi(id) {
+            if (!confirm('Yakin ingin menghapus transaksi ini?')) return;
+            
+            try {
+                await db.collection('transaksi').doc(id).delete();
+            } catch (error) {
+                console.error('Error menghapus transaksi:', error);
+                alert('❌ Gagal menghapus data. Periksa koneksi internet.');
+            }
+        }
+
+        // Hapus semua transaksi
+        async function hapusSemua() {
+            if (!confirm('⚠️ Yakin ingin menghapus SEMUA data keuangan? Tindakan ini tidak bisa dibatalkan!')) return;
+            
+            try {
+                const snapshot = await db.collection('transaksi').get();
+                const batch = db.batch();
+                snapshot.docs.forEach(doc => {
+                    batch.delete(doc.ref);
+                });
+                await batch.commit();
+            } catch (error) {
+                console.error('Error menghapus semua:', error);
+                alert('❌ Gagal menghapus data. Periksa koneksi internet.');
+            }
+        }
+
+        // ============================================================
+        // 5. FUNGSI KURS
+        // ============================================================
+
+        function ubahKurs(mataUang) {
+            const namaMataUang = {
+                IDR: 'Rupiah (IDR)',
+                THB: 'Baht (THB)',
+                KHR: 'Riel (KHR)'
+            };
+            const pesan = `Masukkan kurs terbaru (1 USD = berapa ${namaMataUang[mataUang]}?)\nSaat ini: ${kurs[mataUang].toLocaleString()}`;
+            const kursBaru = prompt(pesan, kurs[mataUang]);
+            
+            if (kursBaru !== null && !isNaN(kursBaru) && parseFloat(kursBaru) > 0) {
+                kurs[mataUang] = parseFloat(kursBaru);
+                localStorage.setItem(`kurs${mataUang}`, kurs[mataUang]);
+                tampilkanData();
+                alert(`✅ Kurs ${namaMataUang[mataUang]} berhasil diupdate!`);
+            } else {
+                alert('❌ Kurs tidak valid. Masukkan angka positif.');
+            }
+        }
+
+        function resetKurs() {
+            if (confirm('Reset kurs ke default? (1 USD = 15,000 IDR, 33 THB, 4,000 KHR)')) {
+                kurs.IDR = 15000;
+                kurs.THB = 33;
+                kurs.KHR = 4000;
+                localStorage.setItem('kursIDR', 15000);
+                localStorage.setItem('kursTHB', 33);
+                localStorage.setItem('kursKHR', 4000);
+                tampilkanData();
+                alert('✅ Kurs berhasil direset ke default!');
+            }
+        }
+
+        // ============================================================
+        // 6. JALANKAN SAAT PERTAMA KALI
+        // ============================================================
+        loadData();
+    </script>
+
+</body>
+</html>
